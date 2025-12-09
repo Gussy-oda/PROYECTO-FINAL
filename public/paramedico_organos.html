@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paramédico - Gestión de Órganos</title>
+    <link rel="stylesheet" href="styles.css"> 
+</head>
+<body>
+    <nav>
+        <ul>
+            <li><a href="/paramedico_organos.html">Inventario de Órganos</a></li>
+            <li><a href="/logout">Cerrar Sesión</a></li>
+        </ul>
+    </nav>
+
+    <h2 class="title-main">🚑 Panel de Paramédico - Gestión de Órganos</h2>
+    
+    <form id="registro-organo-form">
+        <h3 id="form-title">➕ Registro de Nuevo Órgano</h3>
+
+        <label for="nombre_organo">Órgano/Téjido:</label>
+        <input type="text" id="nombre_organo" name="nombre_organo" placeholder="Ej: Corazón, Córnea, Huesa, Páncreas..." required>
+
+
+        <label for="tipo_sangre">Tipo de Sangre:</label>
+        <select id="tipo_sangre" name="tipo_sangre" required>
+            <option value="">Seleccione Tipo...</option>
+            <option value="A+">A+</option>
+            <option value="A-">A-</option>
+            <option value="B+">B+</option>
+            <option value="B-">B-</option>
+            <option value="AB+">AB+</option>
+            <option value="AB-">AB-</option>
+            <option value="O+">O+</option>
+            <option value="O-">O-</option>
+        </select>
+        
+        <label for="fecha_donacion">Fecha de Donación:</label>
+        <input type="date" id="fecha_extraccion" name="fecha_extraccion" required>
+
+        <label for="estado">Estado del Órgano:</label>
+        <select id="estado" name="estado" required>
+            <option value="DISPONIBLE">DISPONIBLE</option>
+            <option value="ASIGNADO">ASIGNADO</option>
+            <option value="NO VIABLE">NO VIABLE</option>
+        </select>
+        
+        <button type="submit">Guardar Órgano</button>
+        <button type="button" id="cancel-btn" style="display:none;">Cancelar Edición</button>
+    </form>
+
+    <div id="message" class="message" style="display:none;"></div>
+    
+    <hr>
+    
+    <a href="/api/organos/export/excel" class="export-btn">
+        📥 Descargar Inventario (Excel)
+    </a>
+
+    <div style="margin: 20px auto 10px; width: 90%; max-width: 400px;">
+        <input type="text" id="searchInputOrganos" onkeyup="filtrarOrganos()" 
+               placeholder="Buscar por ID, Órgano, Tipo de Sangre, o Estado..." 
+               style="padding: 10px; width: 100%; border: 1px solid #ccc; border-radius: 4px;">
+    </div>
+    
+    <h2 class="section-title">📦 Inventario de Órganos para Trasplante</h2>
+    
+    <div id="organos-lista">
+        <table id="organosTable"> 
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Órgano</th>
+                    <th>Tipo Sangre</th>
+                    <th>Donación</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="organos-body">
+            </tbody>
+        </table>
+    </div>
+    
+    
+    <script>
+        let currentEditingId = null; 
+
+        function mostrarMensaje(texto, tipo) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.style.display = 'block';
+            messageDiv.className = 'message ' + tipo;
+            messageDiv.textContent = texto;
+            setTimeout(() => { messageDiv.style.display = 'none'; }, 5000);
+        }
+
+        function resetFormulario() {
+            document.getElementById('registro-organo-form').reset();
+            document.getElementById('form-title').textContent = '➕ Registro de Nuevo Órgano';
+            document.getElementById('cancel-btn').style.display = 'none';
+            currentEditingId = null; 
+            cargarOrganos();
+        }
+
+        // --- FUNCIONES DE GESTIÓN DE ÓRGANOS (CRUD) ---
+
+        // Función para cargar todos los órganos (R)
+        function cargarOrganos() {
+            fetch('/api/organos/all')
+                .then(response => {
+                    if (!response.ok) { throw new Error('No se pudo obtener el inventario de órganos.'); }
+                    return response.json();
+                })
+                .then(data => {
+                    const tbody = document.getElementById('organos-body');
+                    tbody.innerHTML = ''; 
+
+                    if (data.success && data.organos.length > 0) {
+                        data.organos.forEach(organo => {
+                            const row = tbody.insertRow();
+                            
+                            row.insertCell().textContent = organo.organo_id;
+                            row.insertCell().textContent = organo.nombre_organo;
+                            row.insertCell().textContent = organo.tipo_sangre;
+                            // 🎯 Cambio aquí: Ahora debe recibir fecha_donacion del servidor
+                            row.insertCell().textContent = organo.fecha_extraccion ? organo.fecha_extraccion.substring(0, 10) : 'N/A';
+                            row.insertCell().textContent = organo.estado;
+                            
+                            const actionsCell = row.insertCell();
+                            actionsCell.innerHTML = `
+                                <button class="edit-btn" onclick="iniciarEdicionOrgano(${organo.organo_id})">Editar</button>
+                                <button class="delete-btn" onclick="eliminarOrgano(${organo.organo_id})">Eliminar</button>
+                            `;
+                        });
+                    } else {
+                        const row = tbody.insertRow();
+                        row.insertCell(0).colSpan = 6;
+                        row.cells[0].textContent = 'No hay órganos registrados en inventario.';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error al cargar órganos:', error);
+                    const tbody = document.getElementById('organos-body');
+                    tbody.innerHTML = '<tr><td colspan="7">Error al conectar con el servidor para obtener el inventario de órganos.</td></tr>';
+                });
+        }
+
+        // Función para iniciar la Edición (precarga de datos)
+        async function iniciarEdicionOrgano(organoId) {
+            try {
+                const response = await fetch(`/api/organos/${organoId}`);
+                const data = await response.json();
+
+                if (data.success) {
+                    const organo = data.organo;
+                    
+                    document.getElementById('form-title').textContent = `📝 Editar Órgano ID: ${organoId}`;
+                    document.getElementById('nombre_organo').value = organo.nombre_organo;
+                    document.getElementById('tipo_sangre').value = organo.tipo_sangre;
+                    
+                    // 🎯 CORRECCIÓN 2: Usar fecha_donacion en la precarga del formulario
+                    // Aseguramos que el formato sea 'YYYY-MM-DD' para el input type="date"
+                    if (organo.fecha_extraccion) {
+                        document.getElementById('fecha_extraccion').value = organo.fecha_extraccion.substring(0, 10); 
+                    }
+                    
+                    document.getElementById('estado').value = organo.estado;
+                    
+                    document.getElementById('cancel-btn').style.display = 'inline';
+                    currentEditingId = organoId;
+                } else {
+                    mostrarMensaje(data.message, 'error');
+                }
+            } catch (error) {
+                console.error('Error al cargar datos para edición:', error);
+                mostrarMensaje('Error al cargar datos para edición.', 'error');
+            }
+        }
+        
+        // Manejo del SUBMIT (Creación C o Actualización U) - NO REQUIERE CAMBIOS
+        async function handleOrganoSubmit(event) {
+            event.preventDefault();
+            const form = event.target;
+            
+            const formData = new FormData(form);
+            const data = {};
+            formData.forEach((value, key) => { data[key] = value; });
+
+            const method = currentEditingId ? 'PUT' : 'POST';
+            const url = currentEditingId ? `/api/organos/update/${currentEditingId}` : '/api/organos/add';
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                const responseData = await response.json();
+
+                if (responseData.success) {
+                    mostrarMensaje(responseData.message, 'success');
+                    resetFormulario(); 
+                } else {
+                    mostrarMensaje(responseData.message || 'Error al procesar la solicitud.', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarMensaje('Error de conexión con el servidor.', 'error');
+            }
+        }
+        
+        // Función para ELIMINAR (D) - NO REQUIERE CAMBIOS
+        async function eliminarOrgano(organoId) {
+            if (!confirm(`¿Estás seguro de que deseas eliminar el Órgano ID ${organoId}? Esta acción es irreversible.`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/organos/delete/${organoId}`, {
+                    method: 'DELETE',
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    mostrarMensaje(data.message, 'success');
+                    cargarOrganos();
+                } else {
+                    mostrarMensaje(data.message, 'error');
+                }
+            } catch (error) {
+                console.error('Error al eliminar órgano:', error);
+                mostrarMensaje('Error al conectar con el servidor para eliminar.', 'error');
+            }
+        }
+        
+        // BUSQUEDA EN VIVO - NO REQUIERE CAMBIOS
+        function filtrarOrganos() {
+            const input = document.getElementById("searchInputOrganos");
+            const filter = input.value.toUpperCase();
+            const table = document.getElementById("organosTable");
+            const tr = table.getElementsByTagName("tr"); 
+
+            for (let i = 1; i < tr.length; i++) {
+                let displayRow = false;
+                const tds = tr[i].getElementsByTagName("td");
+                
+                for (let j = 0; j < 5; j++) { 
+                    const td = tds[j];
+                    if (td) {
+                        if (td.textContent.toUpperCase().indexOf(filter) > -1) {
+                            displayRow = true;
+                            break; 
+                        }
+                    }
+                }
+                
+                if (displayRow) {
+                    tr[i].style.display = ""; 
+                } else {
+                    tr[i].style.display = "none"; 
+                }
+            }
+        }
+
+        // --- EVENTO INICIAL DE CARGA ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarOrganos();
+            
+            document.getElementById('registro-organo-form').addEventListener('submit', handleOrganoSubmit);
+            document.getElementById('cancel-btn').addEventListener('click', resetFormulario);
+        });
+    </script>
+    
+</body>
+</html>

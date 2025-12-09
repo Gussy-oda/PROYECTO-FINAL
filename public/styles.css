@@ -1,0 +1,208 @@
+/* public/styles.css */
+body {
+  font-family: Verdana, Geneva, Tahoma, sans-serif;
+  background-color: #f0f0f0;
+  margin: 0;
+  padding: 0;
+}
+
+h1, h2 {
+  color: #000000;
+  text-align: center;
+  padding-top: 20px;
+}
+
+form {
+  width: 90%;
+  max-width: 400px;
+  margin: 20px auto;
+  padding: 20px;
+  background-color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+}
+
+label {
+  display: block;
+  margin: 10px 0 5px;
+  font-weight: bold;
+}
+
+input[type="text"], input[type="password"], input[type="number"], select, input[type="file"] {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 15px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  background-color: #1a75ff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  margin-top: 10px;
+}
+
+button:hover {
+  background-color: #005bb5;
+}
+
+.message {
+  text-align: center;
+  margin-top: 20px;
+  padding: 10px;
+  border-radius: 5px;
+  font-weight: bold;
+}
+
+.error {
+    background-color: #ffdddd;
+    color: #cc0000;
+}
+
+.success {
+    background-color: #ddffdd;
+    color: #00cc00;
+}
+
+/* Estilo para el contenedor de la barra de navegación */
+nav {
+    background-color: #333;
+    color: white;
+    padding: 15px;
+}
+
+nav ul {
+    list-style-type: none;
+    padding: 0;
+    margin: 0;
+    text-align: center;
+}
+
+nav ul li {
+    display: inline;
+    margin: 0 15px;
+}
+
+nav ul li a {
+    color: white;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+/* ==================================== */
+/* Estilos para todas las Tablas de Datos */
+/* ==================================== */
+
+/* Contenedor general de listas (Usuarios, Pacientes, Órganos) */
+#usuarios-lista, #pacientes-lista, #organos-lista {
+    margin: 20px auto; /* Centrar y dar margen */
+    padding: 0 20px;
+    overflow-x: auto; /* Permite desplazamiento horizontal en móviles */
+    max-width: 1000px; /* Limita el ancho en pantallas grandes */
+}
+
+/* Estilos de la tabla en sí */
+#usuarios-lista table, #pacientes-lista table, #organos-lista table {
+    width: 100%;
+    border-collapse: collapse; 
+    margin-top: 15px;
+    font-size: 0.9em;
+    background-color: #fff; /* Fondo blanco para las tablas */
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1); /* Sombra suave */
+}
+
+/* Estilos de celdas (th y td) */
+#usuarios-lista th, #usuarios-lista td, 
+#pacientes-lista th, #pacientes-lista td,
+#organos-lista th, #organos-lista td {
+    padding: 10px 15px;
+    text-align: left;
+    border: 1px solid #ddd; /* Borde sutil */
+}
+
+/* Estilo del encabezado (thead) */
+#usuarios-lista thead th, #pacientes-lista thead th, #organos-lista thead th {
+    background-color: #007bff; /* Azul primario */
+    color: white;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Color para filas alternas (efecto cebra) */
+#usuarios-lista tbody tr:nth-child(even), #pacientes-lista tbody tr:nth-child(even), #organos-lista tbody tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+/* Efecto hover */
+#usuarios-lista tbody tr:hover, #pacientes-lista tbody tr:hover, #organos-lista tbody tr:hover {
+    background-color: #e8e8e8; 
+}
+
+/* Estilo para los botones de acción */
+/* (Mantenemos los estilos de .edit-btn y .delete-btn que ya tenías) */
+
+.edit-btn, .delete-btn {
+    padding: 5px 10px;
+    margin: 2px;
+    border: none;
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: 0.8em;
+    transition: background-color 0.3s;
+}
+
+.edit-btn {
+    background-color: #ffc107; /* Amarillo */
+    color: #333;
+}
+
+.edit-btn:hover {
+    background-color: #e0a800;
+}
+
+.delete-btn {
+    background-color: #dc3545; /* Rojo */
+    color: white;
+}
+
+.delete-btn:hover {
+    background-color: #c82333;
+}
+
+/* Estilo para el enlace del PDF */
+#pacientes-lista td a {
+    color: #007bff;
+    text-decoration: none;
+}
+
+#pacientes-lista td a:hover {
+    text-decoration: underline;
+}
+
+/* Estilo del botón de exportar */
+.export-btn {
+    display: block;
+    width: 90%;
+    max-width: 400px;
+    margin: 20px auto;
+    padding: 12px;
+    background-color: #28a745; /* Verde */
+    color: white;
+    text-align: center;
+    text-decoration: none;
+    border-radius: 4px;
+    font-weight: bold;
+    transition: background-color 0.3s;
+}
+
+.export-btn:hover {
+    background-color: #1e7e34;
+}
