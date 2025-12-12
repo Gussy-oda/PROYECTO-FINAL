@@ -382,7 +382,9 @@
                             row.insertCell().textContent = organo.nombre_organo;
                             row.insertCell().textContent = organo.tipo_sangre;
                             row.insertCell().textContent = organo.fecha_extraccion; 
-                            row.insertCell().textContent = organo.estado; 
+                            const estadoCell = row.insertCell();
+
+                            estadoCell.textContent = organo.estado; 
                             if (organo.estado === 'ASIGNADO' && organo.paciente_match_id) {
                                 // Agregamos info de match si está asignado
                                 estadoCell.innerHTML += `<br><span style="font-size: 0.8em; color: darkgreen;">(Match ID ${organo.paciente_match_id})</span>`;

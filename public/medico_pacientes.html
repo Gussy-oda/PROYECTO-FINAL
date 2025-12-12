@@ -1,375 +1,429 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Médico - Gestión de Pacientes</title>
-    <link rel="stylesheet" href="styles.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Médico - Gestión de Pacientes</title>
+    <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <nav>
-        <ul>
-            <li><a href="/medico_pacientes.html">Pacientes</a></li>
-            <li><a href="/logout">Cerrar Sesión</a></li>
-        </ul>
-    </nav>
+    <nav>
+        <ul>
+            <li><a href="/medico_pacientes.html">Pacientes</a></li>
+            <li><a href="/logout">Cerrar Sesión</a></li>
+        </ul>
+    </nav>
 
-    <h2 class="title-main">🩺 Panel de Médico</h2>
+    <h2 class="title-main">🩺 Panel de Médico</h2>
 
-    <form id="registro-paciente-form" action="/api/pacientes/add" method="POST" enctype="multipart/form-data">
-        <h3 id="registro-form-title">Registro de Nuevo Paciente</h3>
+    <form id="registro-paciente-form" action="/api/pacientes/add" method="POST" enctype="multipart/form-data">
+        <h3 id="registro-form-title">Registro de Nuevo Paciente</h3>
 
-        <label for="nombre">Nombre Completo:</label>
-        <input type="text" id="nombre" name="nombre" required>
+        <label for="nombre">Nombre Completo:</label>
+        <input type="text" id="nombre" name="nombre" required>
 
-        <label for="edad">Edad:</label>
-        <input type="number" id="edad" name="edad" required min="1">
+        <label for="edad">Edad:</label>
+        <input type="number" id="edad" name="edad" required min="1">
 
-        <label for="sexo">Sexo:</label>
-        <select id="sexo" name="sexo" required>
-            <option value="">Seleccione...</option>
-            <option value="M">Masculino</option>
-            <option value="F">Femenino</option>
-            <option value="O">Otro</option>
-        </select>
+        <label for="sexo">Sexo:</label>
+        <select id="sexo" name="sexo" required>
+            <option value="">Seleccione...</option>
+            <option value="M">Masculino</option>
+            <option value="F">Femenino</option>
+            <option value="O">Otro</option>
+        </select>
 
-        <label for="tipo_sangre">Tipo de Sangre:</label>
-        <input type="text" id="tipo_sangre" name="tipo_sangre" placeholder="Ej: O+" required>
-        
-        <label for="enfermedad">Diagnóstico/Enfermedad:</label>
-        <input type="text" id="enfermedad" name="enfermedad" required>
+        <label for="tipo_sangre">Tipo de Sangre:</label>
+        <input type="text" id="tipo_sangre" name="tipo_sangre" placeholder="Ej: O+" required>
+        
+        <label for="enfermedad">Diagnóstico/Enfermedad:</label>
+        <input type="text" id="enfermedad" name="enfermedad" required>
 
-        <label for="organo_necesita">Órgano Requerido:</label>
-        <input type="text" id="organo_necesita" name="organo_necesita" required placeholder="Ej: Corazón o Riñón">
-        
-        <label for="estado">Estado de Urgencia:</label>
-        <select id="estado" name="estado" required>
-            <option value="EN_ESPERA">EN ESPERA (Estable)</option>
-            <option value="URGENTE">URGENTE (Necesidad inmediata)</option>
-            <option value="DONADO">DONADO (Transplantado)</option>
-        </select>
-        
-        <hr>
-        
-        <div id="historial_pdf_group">
-            <h3>Anexar Documentación (PDF)</h3>
-            <label for="historial_pdf">Historia Clínica (PDF):</label>
-            <input type="file" id="historial_pdf" name="historial_pdf" accept="application/pdf">
-        </div>
+        <label for="organo_necesita">Órgano Requerido:</label>
+        <input type="text" id="organo_necesita" name="organo_necesita" required placeholder="Ej: Corazón o Riñón">
+        
+        <label for="estado">Estado de Urgencia:</label>
+        <select id="estado" name="estado" required>
+            <option value="EN_ESPERA">EN ESPERA (Estable)</option>
+            <option value="URGENTE">URGENTE (Necesidad inmediata)</option>
+            <option value="DONADO">DONADO (Transplantado)</option>
+        </select>
+        
+        <hr>
+        
+        <div id="historial_pdf_group">
+            <h3>Anexar Documentación (PDF)</h3>
+            <label for="historial_pdf">Historia Clínica (PDF):</label>
+            <input type="file" id="historial_pdf" name="historial_pdf" accept="application/pdf">
+        </div>
 
-        <button type="submit">Registrar Paciente</button>
-    </form>
-    
-    <div id="message" class="message" style="display:none;"></div>
+        <div class="form-actions">
+            <button type="submit">Registrar Paciente</button>
+                        <button type="button" id="cancel-edit-btn" class="cancel-btn" style="display: none;">Cancelar Edición</button>
+        </div>
+    </form>
+    
+    <div id="message" class="message" style="display:none;"></div>
 
-    <a href="/api/pacientes/export" class="export-btn" role="button">
-    ⬇️ Exportar Lista a Excel
-    </a>
-    
-    <div class="search-container">
-        <label for="searchInput">Buscar Paciente:</label>
-        <input type="text" id="searchInput" placeholder="Escribe nombre, ID, órgano o enfermedad..." onkeyup="filtrarPacientes()">
-    </div>
-    
-    <hr>
-    <h2>Lista de Pacientes Registrados</h2>
-    <div id="pacientes-lista">
-        <table id="pacientesTable"> 
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Nombre</th>
-                    <th>Edad</th>
-                    <th>Diagnóstico</th>
-                    <th>Órgano Nec.</th>
-                    <th>Estado</th>
-                    <th>Historia Clínica</th>
-                    <th>Última Actualización</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody id="pacientes-body">
-                </tbody>
-        </table>
-    </div>
+    <a href="/api/pacientes/export" class="export-btn" role="button">
+    ⬇️ Exportar Lista a Excel
+    </a>
+    
+    <div class="search-container">
+        <label for="searchInput">Buscar Paciente:</label>
+        <input type="text" id="searchInput" placeholder="Escribe nombre, ID, órgano o enfermedad..." onkeyup="filtrarPacientes()">
+    </div>
+    
+    <hr>
+    <h2>Lista de Pacientes Registrados</h2>
+    <div id="pacientes-lista">
+    <table id="pacientesTable"> 
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Edad</th>
+                <th>Diagnóstico</th>
+                <th>Órgano Nec.</th>
+                <th>Estado</th>
+                <th style="background-color: #001eff;">🚨 Match Disponible</th> 
+                <th>Historia Clínica</th>
+                <th>Última Actualización</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="pacientes-body">
+            </tbody>
+    </table>
+</div>
 
-    <script>
-        // Función auxiliar para mostrar mensajes
-        function mostrarMensaje(texto, tipo) {
-            const messageDiv = document.getElementById('message');
-            messageDiv.style.display = 'block';
-            messageDiv.className = 'message ' + tipo;
-            messageDiv.textContent = texto;
-            setTimeout(() => { messageDiv.style.display = 'none'; }, 5000);
-        }
-
-        // ------------------ FUNCIÓN DE CARGA Y RENDERIZADO (R) ------------------
-        function cargarPacientes() {
-            fetch('/api/pacientes/all')
-                .then(response => {
-                    if (!response.ok) { throw new Error('No se pudo obtener la lista de pacientes.'); }
-                    return response.json();
-                })
-                .then(data => {
-                    const tbody = document.getElementById('pacientes-body');
-                    tbody.innerHTML = ''; 
-
-                    if (data.success && data.pacientes.length > 0) {
-                        data.pacientes.forEach(paciente => {
-                            const row = tbody.insertRow();
-                            
-                            row.insertCell().textContent = paciente.paciente_id;
-                            row.insertCell().textContent = paciente.nombre;
-                            row.insertCell().textContent = paciente.edad;
-                            row.insertCell().textContent = paciente.enfermedad;
-                            row.insertCell().textContent = paciente.organo_necesita;
-                            row.insertCell().textContent = paciente.estado;
-
-                            // Enlace para el PDF (Criterio: Manejo de Archivos)
-                            const pdfCell = row.insertCell();
-                            if (paciente.historia_clinica_pdf) {
-                                const link = document.createElement('a');
-                                link.href = '/' + paciente.historia_clinica_pdf; 
-                                link.target = '_blank';
-                                link.textContent = 'Ver PDF';
-                                pdfCell.appendChild(link);
-                            } else {
-                                pdfCell.textContent = 'N/A';
-                            }
-                            
-                            row.insertCell().textContent = paciente.ultima_actualizacion;
-
-                            // Celda de Acciones (U/D)
-                            const actionsCell = row.insertCell();
-                            actionsCell.innerHTML = `
-                                <button class="edit-btn" onclick="iniciarEdicion(${paciente.paciente_id})">Editar</button>
-                                <button class="delete-btn" onclick="eliminarPaciente(${paciente.paciente_id})">Eliminar</button>
-                            `;
-                        });
-                    } else {
-                        const row = tbody.insertRow();
-                        row.insertCell(0).colSpan = 9;
-                        row.cells[0].textContent = 'No hay pacientes registrados aún.';
-                    }
-                })
-                .catch(error => {
-                    console.error('Error al cargar pacientes:', error);
-                    const tbody = document.getElementById('pacientes-body');
-                    tbody.innerHTML = '<tr><td colspan="9">Error al conectar con el servidor para obtener los datos.</td></tr>';
-                });
-        }
-        
-        // ------------------ FUNCIÓN DE ELIMINAR (D) ------------------
-        async function eliminarPaciente(pacienteId) {
-            if (!confirm(`¿Estás seguro de que deseas eliminar al paciente ID ${pacienteId}? Esta acción también borrará el PDF asociado del servidor y no se puede deshacer.`)) {
-                return;
-            }
-
-            try {
-                const response = await fetch(`/api/pacientes/delete/${pacienteId}`, {
-                    method: 'DELETE',
-                });
-
-                const data = await response.json();
-
-                if (data.success) {
-                    mostrarMensaje(data.message, 'success');
-                    cargarPacientes();
-                } else {
-                    mostrarMensaje(data.message, 'error');
-                }
-            } catch (error) {
-                console.error('Error al eliminar paciente:', error);
-                mostrarMensaje('Error al conectar con el servidor para eliminar.', 'error');
-            }
-        }
-        
-        // ------------------ FUNCIONES DE EDICIÓN (U) ------------------
-
-        // Tarea II-F: 1. Función para abrir el modal/formulario de edición
-        async function iniciarEdicion(pacienteId) {
-            try {
-                const response = await fetch(`/api/pacientes/${pacienteId}`);
-                const data = await response.json();
-
-                if (data.success) {
-                    const paciente = data.paciente;
-
-                    // Mostrar el formulario y cambiar a modo edición
-                    document.getElementById('registro-paciente-form').classList.add('edit-mode');
-                    document.getElementById('registro-form-title').textContent = `Editar Paciente ID: ${pacienteId}`;
-
-                    // Llenar el formulario con los datos del paciente
-                    document.getElementById('nombre').value = paciente.nombre;
-                    document.getElementById('edad').value = paciente.edad;
-                    document.getElementById('sexo').value = paciente.sexo;
-                    document.getElementById('tipo_sangre').value = paciente.tipo_sangre;
-                    document.getElementById('enfermedad').value = paciente.enfermedad;
-                    document.getElementById('organo_necesita').value = paciente.organo_necesita;
-                    document.getElementById('estado').value = paciente.estado;
-
-                    // Cambiar el botón y guardar el ID
-                    const submitButton = document.querySelector('#registro-paciente-form button[type="submit"]');
-                    submitButton.textContent = 'Guardar Cambios';
-                    
-                    let idField = document.getElementById('pacienteIdEdit');
-                    if (!idField) {
-                        idField = document.createElement('input');
-                        idField.type = 'hidden';
-                        idField.id = 'pacienteIdEdit';
-                        document.getElementById('registro-paciente-form').appendChild(idField);
-                    }
-                    idField.value = pacienteId;
-                    
-                    // Ocultar el campo de subida de PDF en modo edición
-                    document.getElementById('historial_pdf_group').style.display = 'none';
-
-                } else {
-                    mostrarMensaje(data.message, 'error');
-                }
-            } catch (error) {
-                console.error('Error al cargar datos para edición:', error);
-                mostrarMensaje('Error al conectar con el servidor para cargar datos.', 'error');
-            }
-        }
-
-        //Tarea II-F: 2. Función para enviar los datos actualizados (PUT) con ESTO
-async function guardarCambios(pacienteId, form) {
-    // 1. Extraer los datos del formulario (excepto el PDF y el ID oculto)
-    const dataToSend = {
-        nombre: document.getElementById('nombre').value,
-        edad: document.getElementById('edad').value,
-        sexo: document.getElementById('sexo').value,
-        tipo_sangre: document.getElementById('tipo_sangre').value,
-        enfermedad: document.getElementById('enfermedad').value,
-        organo_necesita: document.getElementById('organo_necesita').value,
-        estado: document.getElementById('estado').value,
-    };
-    
-    try {
-        const response = await fetch(`/api/pacientes/update/${pacienteId}`, {
-            method: 'PUT',
-            headers: {
-                // CRÍTICO: Cambiar el Content-Type a JSON
-                'Content-Type': 'application/json' 
-            },
-            // CRÍTICO: Enviar el objeto de datos como JSON string
-            body: JSON.stringify(dataToSend)
-        });
-
-        const data = await response.json();
-
-        if (data.success) {
-            mostrarMensaje(data.message, 'success');
-            resetFormularioEdicion(form);
-        } else {
-            mostrarMensaje(data.message, 'error');
-        }
-
-    } catch (error) {
-        console.error('Error al guardar cambios:', error);
-        mostrarMensaje('Error al conectar con el servidor para guardar cambios.', 'error');
+    <script>
+    // Función auxiliar para mostrar mensajes
+    function mostrarMensaje(texto, tipo) {
+        const messageDiv = document.getElementById('message');
+        messageDiv.style.display = 'block';
+        messageDiv.className = 'message ' + tipo;
+        messageDiv.textContent = texto;
+        setTimeout(() => { messageDiv.style.display = 'none'; }, 5000);
     }
-}
 
-        // Tarea II-F: 3. Función para limpiar el formulario después de editar/cancelar
-        function resetFormularioEdicion(form) {
-            form.reset();
-            form.classList.remove('edit-mode');
-            document.getElementById('registro-form-title').textContent = 'Registro de Nuevo Paciente';
-            document.getElementById('historial_pdf_group').style.display = 'block'; // Mostrar PDF de nuevo
-            
-            const submitButton = document.querySelector('#registro-paciente-form button[type="submit"]');
-            submitButton.textContent = 'Registrar Paciente';
-            
-            const idField = document.getElementById('pacienteIdEdit');
-            if (idField) idField.value = '';
+    // ------------------ FUNCIÓN DE CARGA Y RENDERIZADO (R) ------------------
+    async function cargarPacientes() {
+        try {
+            const response = await fetch('/api/pacientes/all');
+            const data = await response.json();
 
-            cargarPacientes(); // Recargar la lista después de cualquier acción
-        }
-        
-        // ------------------ FUNCIÓN DE REGISTRO (C) ------------------
-        async function registrarPaciente(event) {
-            const form = event.target;
-            const formData = new FormData(form);
-
-            try {
-                const response = await fetch('/api/pacientes/add', {
-                    method: 'POST',
-                    body: formData
-                });
-                const data = await response.json();
-
-                if (data.success) {
-                    mostrarMensaje(data.message, 'success');
-                    form.reset(); 
-                    cargarPacientes();
-                } else {
-                    mostrarMensaje(data.message || 'Error al procesar la solicitud.', 'error');
-                }
-            } catch (error) {
-                console.error('Error:', error);
-                mostrarMensaje('Error de conexión con el servidor.', 'error');
-            }
-        }
-
-        // ------------------ FUNCIÓN DE BÚSQUEDA EN VIVO (LIVE SEARCH) ------------------
-        function filtrarPacientes() {
-            let input, filter, table, tr, td, i, txtValue;
-            input = document.getElementById("searchInput");
-            filter = input.value.toUpperCase(); 
-
-            table = document.getElementById("pacientesTable");
-            if (!table) return; 
-            
-            tr = table.getElementsByTagName("tr"); 
-
-            // Empezar en i=1 para saltar la fila del encabezado (thead)
-            for (i = 1; i < tr.length; i++) { 
-                let match = false;
+            if (data.success) {
+                const tbody = document.getElementById('pacientes-body');
+                tbody.innerHTML = ''; // Limpiar la lista
                 
-                // Columnas a buscar: 0:ID, 1:Nombre, 3:Diagnóstico, 4:Órgano Nec.
-                const searchColumns = [0, 1, 3, 4]; 
-                
-                for (let c of searchColumns) {
-                    td = tr[i].getElementsByTagName("td")[c];
-                    if (td) {
-                        txtValue = td.textContent || td.innerText;
-                        if (txtValue.toUpperCase().indexOf(filter) > -1) {
-                            match = true;
-                            break; 
+                // Lógica para la ALERTA: Recolectar nombres de pacientes con match
+                let pacientesConMatch = []; 
+
+                if (data.pacientes.length > 0) {
+                    data.pacientes.forEach(paciente => {
+                        const row = tbody.insertRow();
+                        
+                        // Columnas de datos originales
+                        row.insertCell().textContent = paciente.paciente_id; // [0] ID
+                        row.insertCell().textContent = paciente.nombre; // [1] Nombre
+                        row.insertCell().textContent = paciente.edad; // [2] Edad
+                        row.insertCell().textContent = paciente.enfermedad; // [3] Diagnóstico
+                        row.insertCell().textContent = paciente.organo_necesita; // [4] Órgano Nec.
+                        row.insertCell().textContent = paciente.estado; // [5] Estado
+
+                        // NUEVA CELDA: Indicador de Match (Index 6)
+                        const matchCell = row.insertCell();
+                        if (paciente.matches_disponibles > 0) {
+                            matchCell.innerHTML = `<span style="color: green; font-weight: bold;">✅ ${paciente.matches_disponibles} Órgano(s)</span>`;
+                            matchCell.style.backgroundColor = '#d4edda'; // Fondo verde claro para resaltar
+                            
+                            // Almacenar el paciente para la alerta inicial
+                            pacientesConMatch.push(`${paciente.nombre} (ID: ${paciente.paciente_id}, necesita ${paciente.organo_necesita})`);
+                        } else {
+                            matchCell.textContent = '❌ Ninguno';
                         }
+                        
+                        // Celda de Historia Clínica (PDF) (Ahora Index 7)
+                        const pdfCell = row.insertCell();
+                        if (paciente.historia_clinica_pdf) {
+                            const link = document.createElement('a');
+                            link.href = '/' + paciente.historia_clinica_pdf; 
+                            link.target = '_blank';
+                            link.textContent = 'Ver PDF';
+                            pdfCell.appendChild(link);
+                        } else {
+                            pdfCell.textContent = 'N/A';
+                        }
+                        
+                        row.insertCell().textContent = paciente.ultima_actualizacion; // [8] Última Actualización
+
+                        // Celda de Acciones (Ahora Index 9)
+                        const actionsCell = row.insertCell();
+                        actionsCell.innerHTML = `
+                            <button class="edit-btn" onclick="iniciarEdicion(${paciente.paciente_id})">Editar</button>
+                            <button class="delete-btn" onclick="eliminarPaciente(${paciente.paciente_id})">Eliminar</button>
+                        `;
+                    });
+
+                    // ----------------------------------------------------
+                    // LÓGICA DE ALERTA AL MÉDICO (Al cargar la página)
+                    // ----------------------------------------------------
+                    if (pacientesConMatch.length > 0) {
+                        const matchMessage = pacientesConMatch.join('\n- ');
+                        const alertText = `
+✅🫀 ¡ALERTA DE MATCH ENCONTRADO! ✅🫀
+
+Los siguientes ${pacientesConMatch.length} paciente(s) tienen al menos un órgano donador compatible y DISPONIBLE:
+
+- ${matchMessage}
+
+Revisa la columna 'Match Disponible' en la tabla para más detalles.
+                        `;
+                        alert(alertText);
+                    }
+                } else {
+                    const row = tbody.insertRow();
+                    row.insertCell(0).colSpan = 10; // Corregido a 10 columnas
+                    row.cells[0].textContent = 'No hay pacientes registrados aún.';
+                }
+            } else {
+                // Manejar caso donde data.success es false
+                const tbody = document.getElementById('pacientes-body');
+                tbody.innerHTML = '<tr><td colspan="10">Error al cargar pacientes: ' + (data.message || 'Desconocido') + '</td></tr>';
+                mostrarMensaje(data.message || 'Error al cargar los pacientes.', 'error');
+            }
+        } catch (error) {
+            console.error('Error al cargar pacientes:', error);
+            const tbody = document.getElementById('pacientes-body');
+            tbody.innerHTML = '<tr><td colspan="10">Error al conectar con el servidor para obtener los datos.</td></tr>'; // Corregido a 10 columnas
+            mostrarMensaje('Error de conexión con el servidor al cargar pacientes.', 'error');
+        }
+    }
+    
+    // ------------------ FUNCIÓN DE ELIMINAR (D) ------------------
+    async function eliminarPaciente(pacienteId) {
+        if (!confirm(`¿Estás seguro de que deseas eliminar al paciente ID ${pacienteId}? Esta acción también borrará el PDF asociado del servidor y no se puede deshacer.`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/pacientes/delete/${pacienteId}`, {
+                method: 'DELETE',
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                mostrarMensaje(data.message, 'success');
+                cargarPacientes();
+            } else {
+                mostrarMensaje(data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error al eliminar paciente:', error);
+            mostrarMensaje('Error al conectar con el servidor para eliminar.', 'error');
+        }
+    }
+    
+    // ------------------ FUNCIONES DE EDICIÓN (U) ------------------
+
+    // Tarea II-F: 1. Función para abrir el modal/formulario de edición
+    async function iniciarEdicion(pacienteId) {
+        try {
+            const response = await fetch(`/api/pacientes/${pacienteId}`);
+            const data = await response.json();
+
+            if (data.success) {
+                const paciente = data.paciente;
+
+                // Mostrar el formulario y cambiar a modo edición
+                const form = document.getElementById('registro-paciente-form');
+                form.classList.add('edit-mode');
+                document.getElementById('registro-form-title').textContent = `Editar Paciente ID: ${pacienteId}`;
+
+                // Llenar el formulario con los datos del paciente
+                document.getElementById('nombre').value = paciente.nombre;
+                document.getElementById('edad').value = paciente.edad;
+                document.getElementById('sexo').value = paciente.sexo;
+                document.getElementById('tipo_sangre').value = paciente.tipo_sangre;
+                document.getElementById('enfermedad').value = paciente.enfermedad;
+                document.getElementById('organo_necesita').value = paciente.organo_necesita;
+                document.getElementById('estado').value = paciente.estado;
+
+                // Cambiar el botón y guardar el ID
+                const submitButton = document.querySelector('#registro-paciente-form button[type="submit"]');
+                submitButton.textContent = 'Guardar Cambios';
+                
+                document.getElementById('cancel-edit-btn').style.display = 'inline-block';
+                
+                let idField = document.getElementById('pacienteIdEdit');
+                if (!idField) {
+                    idField = document.createElement('input');
+                    idField.type = 'hidden';
+                    idField.id = 'pacienteIdEdit';
+                    form.appendChild(idField);
+                }
+                idField.value = pacienteId;
+                
+                // Ocultar el campo de subida de PDF en modo edición
+                document.getElementById('historial_pdf_group').style.display = 'none';
+
+            } else {
+                mostrarMensaje(data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error al cargar datos para edición:', error);
+            mostrarMensaje('Error al conectar con el servidor para cargar datos.', 'error');
+        }
+    }
+
+    //Tarea II-F: 2. Función para enviar los datos actualizados (PUT)
+    async function guardarCambios(pacienteId, form) {
+        // 1. Extraer los datos del formulario (excepto el PDF y el ID oculto)
+        const dataToSend = {
+            nombre: document.getElementById('nombre').value,
+            edad: document.getElementById('edad').value,
+            sexo: document.getElementById('sexo').value,
+            tipo_sangre: document.getElementById('tipo_sangre').value,
+            enfermedad: document.getElementById('enfermedad').value,
+            organo_necesita: document.getElementById('organo_necesita').value,
+            estado: document.getElementById('estado').value,
+        };
+        
+        try {
+            const response = await fetch(`/api/pacientes/update/${pacienteId}`, {
+                method: 'PUT',
+                headers: {
+                    // CRÍTICO: Cambiar el Content-Type a JSON
+                    'Content-Type': 'application/json' 
+                },
+                // CRÍTICO: Enviar el objeto de datos como JSON string
+                body: JSON.stringify(dataToSend)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                mostrarMensaje(data.message, 'success');
+                resetFormularioEdicion(form);
+            } else {
+                mostrarMensaje(data.message, 'error');
+            }
+
+        } catch (error) {
+            console.error('Error al guardar cambios:', error);
+            mostrarMensaje('Error al conectar con el servidor para guardar cambios.', 'error');
+        }
+    }
+
+    // Tarea II-F: 3. Función para limpiar el formulario después de editar/cancelar
+    function resetFormularioEdicion(form) {
+        form.reset();
+        form.classList.remove('edit-mode');
+        document.getElementById('registro-form-title').textContent = 'Registro de Nuevo Paciente';
+        document.getElementById('historial_pdf_group').style.display = 'block'; // Mostrar PDF de nuevo
+        
+        document.getElementById('cancel-edit-btn').style.display = 'none';
+
+        const submitButton = document.querySelector('#registro-paciente-form button[type="submit"]');
+        submitButton.textContent = 'Registrar Paciente';
+        
+        const idField = document.getElementById('pacienteIdEdit');
+        if (idField) idField.value = '';
+
+        cargarPacientes(); // Recargar la lista después de cualquier acción
+    }
+    
+    // ------------------ FUNCIÓN DE REGISTRO (C) ------------------
+    async function registrarPaciente(event) {
+        const form = event.target;
+        const formData = new FormData(form);
+
+        try {
+            const response = await fetch('/api/pacientes/add', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                mostrarMensaje(data.message, 'success');
+                form.reset(); 
+                cargarPacientes();
+            } else {
+                mostrarMensaje(data.message || 'Error al procesar la solicitud.', 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            mostrarMensaje('Error de conexión con el servidor.', 'error');
+        }
+    }
+
+    // ------------------ FUNCIÓN DE BÚSQUEDA EN VIVO (LIVE SEARCH) ------------------
+    function filtrarPacientes() {
+        let input, filter, table, tr, td, i, txtValue;
+        input = document.getElementById("searchInput");
+        filter = input.value.toUpperCase(); 
+
+        table = document.getElementById("pacientesTable");
+        if (!table) return; 
+        
+        tr = table.getElementsByTagName("tr"); 
+
+        // Empezar en i=1 para saltar la fila del encabezado (thead)
+        for (i = 1; i < tr.length; i++) { 
+            let match = false;
+            
+            // Columnas a buscar: 0:ID, 1:Nombre, 3:Diagnóstico, 4:Órgano Nec.
+            // Estas posiciones son correctas incluso con la nueva columna porque el filtro es relativo a la tabla
+            const searchColumns = [0, 1, 3, 4]; 
+            
+            for (let c of searchColumns) {
+                td = tr[i].getElementsByTagName("td")[c];
+                if (td) {
+                    txtValue = td.textContent || td.innerText;
+                    if (txtValue.toUpperCase().indexOf(filter) > -1) {
+                        match = true;
+                        break; 
                     }
                 }
+            }
 
-                if (match) {
-                    tr[i].style.display = ""; // Mostrar
-                } else {
-                    tr[i].style.display = "none"; // Ocultar
-                }
+            if (match) {
+                tr[i].style.display = ""; // Mostrar
+            } else {
+                tr[i].style.display = "none"; // Ocultar
             }
         }
-        
-        // ------------------ MANEJO DE EVENTOS INICIAL ------------------
-        document.addEventListener('DOMContentLoaded', () => {
-            cargarPacientes();
+    }
+    
+    // ------------------ MANEJO DE EVENTOS INICIAL ------------------
+    document.addEventListener('DOMContentLoaded', () => {
+        cargarPacientes();
 
-            // Delegamos el SUBMIT para que maneje Registro (POST) o Edición (PUT)
-            document.getElementById('registro-paciente-form').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                
-                const form = e.target;
-                
-                // Si la clase 'edit-mode' está presente, es una actualización
-                if (form.classList.contains('edit-mode')) {
-                    const pacienteId = document.getElementById('pacienteIdEdit').value;
-                    await guardarCambios(pacienteId, form);
-                } else {
-                    // Si no, es un nuevo registro
-                    await registrarPaciente(e);
-                }
-            });
+        // *MODIFICADO: Capturar el formulario para usarlo en ambos listeners*
+        const form = document.getElementById('registro-paciente-form');
+
+        // Delegamos el SUBMIT para que maneje Registro (POST) o Edición (PUT)
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // Si la clase 'edit-mode' está presente, es una actualización
+            if (form.classList.contains('edit-mode')) {
+                const pacienteId = document.getElementById('pacienteIdEdit').value;
+                await guardarCambios(pacienteId, form);
+            } else {
+                // Si no, es un nuevo registro
+                await registrarPaciente(e);
+            }
         });
-    </script>
+        
+        // *NUEVO: Listener para el botón de Cancelar Edición*
+        document.getElementById('cancel-edit-btn').addEventListener('click', () => {
+            resetFormularioEdicion(form);
+        });
+    });
+</script>
 </body>
 </html>

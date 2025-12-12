@@ -177,15 +177,61 @@ app.post('/api/pacientes/add', requireRole(['medico']), upload.single('historial
     });
 });
 
-// Ruta para LEER (R) todos los pacientes
+/**
+ * El paciente (Receptor) puede recibir de un órgano (Donante).
+ */
 app.get('/api/pacientes/all', requireRole(['medico', 'admin']), (req, res) => {
-    const query = 'SELECT paciente_id, nombre, edad, sexo, tipo_sangre, enfermedad, organo_necesita, estado, historia_clinica_pdf, DATE_FORMAT(ultima_actualizacion, "%Y-%m-%d %H:%i:%s") as ultima_actualizacion FROM PACIENTES ORDER BY paciente_id DESC';
+    // Consulta SQL con LEFT JOIN para contar los órganos DONADORES DISPONIBLES (match)
+    // El campo 'matches_disponibles' contará cuántos órganos cumplen los criterios de match
+    const query = `
+        SELECT 
+            P.paciente_id, 
+            P.nombre, 
+            P.edad, 
+            P.sexo, 
+            P.tipo_sangre, 
+            P.enfermedad, 
+            P.organo_necesita, 
+            P.estado, 
+            P.historia_clinica_pdf, 
+            DATE_FORMAT(P.ultima_actualizacion, "%Y-%m-%d %H:%i:%s") as ultima_actualizacion,
+            COUNT(O.organo_id) AS matches_disponibles
+        FROM PACIENTES P
+        LEFT JOIN ORGANOS O ON 
+            -- 1. Coincidencia de Órgano (Se usa TRIM/LOWER para evitar problemas de espacios y mayúsculas)
+            TRIM(LOWER(P.organo_necesita)) = TRIM(LOWER(O.nombre_organo)) AND
+            -- 2. El órgano debe estar DISPONIBLE y sin match asignado
+            O.estado = 'DISPONIBLE' AND
+            O.paciente_match_id IS NULL AND
+            -- 3. Lógica de Compatibilidad de Sangre (Donante: O.tipo_sangre -> Receptor: P.tipo_sangre)
+            (
+                -- Receptor AB+ (Universal) es compatible con TODOS
+                P.tipo_sangre = 'AB+' OR
+                -- Receptor A+ es compatible con A+, A-, O+, O-
+                (P.tipo_sangre = 'A+' AND O.tipo_sangre IN ('A+', 'A-', 'O+', 'O-')) OR
+                -- Receptor B+ es compatible con B+, B-, O+, O-
+                (P.tipo_sangre = 'B+' AND O.tipo_sangre IN ('B+', 'B-', 'O+', 'O-')) OR
+                -- Receptor O+ es compatible con O+, O-
+                (P.tipo_sangre = 'O+' AND O.tipo_sangre IN ('O+', 'O-')) OR
+                -- Receptor AB- es compatible con A-, B-, AB-, O-
+                (P.tipo_sangre = 'AB-' AND O.tipo_sangre IN ('A-', 'B-', 'AB-', 'O-')) OR
+                -- Receptor A- es compatible con A-, O-
+                (P.tipo_sangre = 'A-' AND O.tipo_sangre IN ('A-', 'O-')) OR
+                -- Receptor B- es compatible con B-, O-
+                (P.tipo_sangre = 'B-' AND O.tipo_sangre IN ('B-', 'O-')) OR
+                -- Receptor O- (Universal) es compatible solo con O-
+                (P.tipo_sangre = 'O-' AND O.tipo_sangre = 'O-')
+            )
+        GROUP BY P.paciente_id
+        ORDER BY P.paciente_id DESC
+    `;
 
     connection.query(query, (err, results) => {
         if (err) {
             console.error('Error al obtener pacientes:', err);
             return res.status(500).json({ success: false, message: 'Error interno al consultar la base de datos.' });
         }
+        // Cada paciente ahora tendrá un campo 'matches_disponibles'
         res.json({ success: true, pacientes: results });
     });
 });
@@ -440,11 +486,11 @@ app.delete('/api/admin/usuarios/delete/:id', requireRole(['admin']), (req, res) 
  */
 app.post('/api/organos/add', requireRole(['paramedico', 'admin']), (req, res) => {
     // CORRECCIÓN: Se corrigió el typo de 'fehca_donacion' a 'fecha_donacion'
-    const { nombre_organo, tipo_sangre, estado, fecha_extraccion } = req.body; 
+    const { nombre_organo, tipo_sangre, estado, fecha_donacion } = req.body; 
     const paciente_match_id = null; 
 
     // CORRECCIÓN: Se validó que fecha_donacion no esté vacío
-    if (!nombre_organo || !tipo_sangre || !fecha_extraccion) {
+    if (!nombre_organo || !tipo_sangre || !fecha_donacion) {
         return res.status(400).json({ success: false, message: 'Faltan campos obligatorios (nombre_organo, tipo_sangre y fecha_donacion).' });
     }
 
@@ -456,7 +502,7 @@ app.post('/api/organos/add', requireRole(['paramedico', 'admin']), (req, res) =>
         VALUES (?, ?, ?, ?, ?)
     `;
 
-    connection.query(query, [nombre_organo, tipo_sangre, estadoOrgano, paciente_match_id, fecha_extraccion], (err, results) => {
+    connection.query(query, [nombre_organo, tipo_sangre, estadoOrgano, paciente_match_id, fecha_donacion], (err, results) => {
         if (err) {
             console.error('Error al registrar órgano:', err);
             return res.status(500).json({ success: false, message: 'Error interno al registrar el órgano.' }); 
@@ -467,7 +513,7 @@ app.post('/api/organos/add', requireRole(['paramedico', 'admin']), (req, res) =>
 
 
 // Ruta para LEER (R) todos los órganos (inventario).
-app.get('/api/organos/all', requireRole(['paramedico', 'admin','medico']), (req, res) => {
+app.get('/api/organos/all', requireRole(['paramedico', 'admin', 'medico']), (req, res) => {
     const query = `
         SELECT 
             organo_id, 
@@ -476,6 +522,9 @@ app.get('/api/organos/all', requireRole(['paramedico', 'admin','medico']), (req,
             estado, 
             paciente_match_id,
             DATE_FORMAT(fecha_donacion, '%Y-%m-%d %H:%i') AS fecha_extraccion 
+            /* Se usa fecha_donacion porque es el campo real en la DB.
+             * Se le pone alias AS fecha_extraccion para que coincida 
+             * con el nombre del campo en el formulario de registro/edición. */
         FROM ORGANOS
         ORDER BY fecha_donacion DESC
     `;
@@ -629,6 +678,122 @@ app.get('/api/organos/export/excel', requireRole(['paramedico', 'admin']), (req,
         // Escribir el libro de trabajo en el stream de respuesta
         await workbook.xlsx.write(res);
         res.end();
+    });
+});
+
+// =================================================================
+// --- FUNCIONALIDAD DE MATCH DE ÓRGANOS (PARAMÉDICO) ---
+// =================================================================
+
+/**
+ * Ruta para obtener la ruta del PDF de un paciente. (Requiere ID de paciente)
+ * **NO ESTABA EN EL CÓDIGO ORIGINAL, SE AGREGA PARA COMPLETAR**
+ */
+app.get('/api/pacientes/pdf/:id', requireRole(['medico', 'admin']), (req, res) => {
+    const pacienteId = req.params.id;
+    const query = 'SELECT historia_clinica_pdf FROM PACIENTES WHERE paciente_id = ?';
+    
+    connection.query(query, [pacienteId], (err, results) => {
+        if (err || results.length === 0 || !results[0].historia_clinica_pdf) {
+            return res.status(404).send('PDF no encontrado o ruta no registrada.');
+        }
+        
+        const filePath = path.join(__dirname, results[0].historia_clinica_pdf);
+        
+        if (fs.existsSync(filePath)) {
+            // Envía el archivo al cliente
+            res.sendFile(filePath);
+        } else {
+            res.status(404).send('Archivo PDF no encontrado en el servidor.');
+        }
+    });
+});
+
+
+/**
+ * Determina los tipos de sangre de paciente compatibles para un tipo de órgano donado.
+ * Se asume compatibilidad estándar para donación de órganos (donante a receptor).
+ * @param {string} organoTipoSangre - Tipo de sangre del órgano (Ej: 'O+').
+ * @returns {string[]} - Array de tipos de sangre de paciente compatibles.
+ */
+function getCompatiblePatientBloodTypes(organoTipoSangre) {
+    switch (organoTipoSangre) {
+        case 'O-': return ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+']; // Donante Universal (puede donar a todos)
+        case 'O+': return ['O+', 'A+', 'B+', 'AB+']; // Dona a todos los positivos
+        case 'A-': return ['A-', 'A+', 'AB-', 'AB+'];
+        case 'A+': return ['A+', 'AB+'];
+        case 'B-': return ['B-', 'B+', 'AB-', 'AB+'];
+        case 'B+': return ['B+', 'AB+'];
+        case 'AB-': return ['AB-', 'AB+']; 
+        case 'AB+': return ['AB+']; // Dona solo a AB+
+        default: return [];
+    }
+}
+
+/** * RUTA CORREGIDA: Se hizo más robusta la búsqueda al paciente compatible.
+ * Prioriza pacientes en estado 'URGENTE'.
+ */
+app.get('/api/organos/match/:organoId', requireRole(['paramedico', 'admin']), (req, res) => {
+    const organoId = req.params.organoId;
+
+    // 1. Obtener detalles del órgano (solo si está DISPONIBLE y no tiene Match asignado)
+    const queryOrgano = 'SELECT nombre_organo, tipo_sangre FROM ORGANOS WHERE organo_id = ? AND estado = "DISPONIBLE" AND (paciente_match_id IS NULL OR paciente_match_id = 0)';
+    
+    connection.query(queryOrgano, [organoId], (err, organoResults) => {
+        if (err) {
+            console.error('Error al buscar órgano para match:', err);
+            return res.status(500).json({ success: false, message: 'Error interno del servidor al buscar el órgano.' });
+        }
+        if (organoResults.length === 0) {
+            return res.status(404).json({ success: false, message: 'Órgano no encontrado, no disponible o ya asignado a un paciente.' });
+        }
+
+        const organo = organoResults[0];
+        const organoName = organo.nombre_organo;
+        const organoBloodType = organo.tipo_sangre;
+
+        // 2. Determinar tipos de sangre de RECEPTOR compatibles con el DONANTE
+        const compatibleBloodTypes = getCompatiblePatientBloodTypes(organoBloodType);
+
+        if (compatibleBloodTypes.length === 0) {
+             return res.status(400).json({ success: false, message: `Tipo de sangre del órgano (${organoBloodType}) es inválido para el match.` });
+        }
+
+        // 3. Buscar paciente compatible
+        // Priorizar pacientes: 1. URGENTE, 2. EN_ESPERA. Deben necesitar el órgano y ser compatibles por sangre.
+        const queryPaciente = `
+            SELECT 
+                paciente_id, nombre, edad, tipo_sangre, enfermedad, organo_necesita, estado 
+            FROM PACIENTES 
+            WHERE 
+                -- Hacemos el match del órgano más robusto (ignora mayúsculas/minúsculas y espacios)
+                TRIM(LOWER(organo_necesita)) = TRIM(LOWER(?)) 
+                AND tipo_sangre IN (?) -- Esto usa la lista de tipos compatibles generada por JS
+                AND estado IN ('URGENTE', 'EN_ESPERA')
+            ORDER BY 
+                CASE estado 
+                    WHEN 'URGENTE' THEN 1 
+                    WHEN 'EN_ESPERA' THEN 2 
+                    ELSE 3 
+                END, 
+                paciente_id ASC
+            LIMIT 10
+        `;
+        
+        connection.query(queryPaciente, [organoName, compatibleBloodTypes], (err, pacienteResults) => {
+            if (err) {
+                console.error('Error al buscar paciente compatible:', err);
+                return res.status(500).json({ success: false, message: 'Error interno del servidor al buscar paciente.' });
+            }
+
+            if (pacienteResults.length > 0) {
+                const paciente = pacienteResults[0];
+                res.json({ success: true, match: true, paciente: paciente, organo: organoName, bloodType: organoBloodType });
+            } else {
+                // Mensaje de error personalizado, que es el que el usuario estaba recibiendo.
+                res.json({ success: true, match: false, message: 'No se encontró un paciente compatible en estado URGENTE o EN_ESPERA que sea compatible con sangre.' });
+            }
+        });
     });
 });
 
